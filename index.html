@@ -43,10 +43,15 @@ small{color:var(--mut)}
 #player select{margin:0;flex:1;width:auto}
 #seek{width:100%;accent-color:var(--gold)}
 @media(prefers-reduced-motion:reduce){main{animation:none}}
+header{display:flex;align-items:center;gap:6px}
+header nav{flex:1;min-width:0;margin:0}
+#lang{flex:none}
+#player button{padding:8px 11px}
+#player select{min-width:0;padding:8px}
 </style>
 </head>
 <body>
-<header><nav id="nav"></nav><select id="lang" aria-label="Idioma" style="display:block;width:auto;margin:0 auto 8px;padding:4px 10px"><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select></header>
+<header><nav id="nav"></nav><select id="lang" aria-label="Idioma" style="width:auto;margin:0;padding:6px"><option value="es">ES</option><option value="en">EN</option><option value="fr">FR</option><option value="ar">AR</option></select></header>
 <main id="app"></main>
 <div id="player"><div>
 <small id="now">Elige una sura o aleya para escuchar</small>
@@ -201,12 +206,15 @@ async sura(p,my){
  const [ar,es]=d;
  app.innerHTML=`<div class="card" style="text-align:center"><h2>${n}. ${esc(ar.englishName)}</h2><p class="ar" style="text-align:center">${ar.name}</p><small>${ar.ayahs.length} aleyas, ${tipo(ar.revelationType)}. ${{es:'Traducción: Julio Cortés',en:'Saheeh International',fr:'Hamidullah',ar:'التفسير الميسر'}[lang]}</small><div class="row" style="justify-content:center"><button data-m="seguida" class="${mode==='seguida'?'pri':''}">${tx('Lectura seguida')}</button><button data-m="trad" class="${mode==='trad'?'pri':''}">${tx('Con traducción')}</button></div><div class="row" style="justify-content:center">${n>1?`<a class="btn" href="#sura/${n-1}">${tx('Anterior')}</a>`:''}<button class="pri" id="all">▶ ${tx('Escuchar sura')}</button>${n<114?`<a class="btn" href="#sura/${n+1}">${tx('Siguiente')}</a>`:''}</div></div>`+(mode==='trad'
   ?ar.ayahs.map((a,i)=>`<div class="card" id="a${a.numberInSurah}" style="margin-top:10px"><p class="ar" lang="ar">${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾</p><p>${a.numberInSurah}. ${esc(es.ayahs[i].text)}</p><div class="row"><button data-p="${a.numberInSurah}">▶ ${tx('Escuchar')}</button><button data-f="${a.numberInSurah}">${fav.a[n+':'+a.numberInSurah]?'★ '+tx('Guardada'):'☆ '+tx('Favorita')}</button></div></div>`).join('')
-  :`<div class="card ar" lang="ar" style="margin-top:10px;text-align:justify">${ar.ayahs.map(a=>`<span id="a${a.numberInSurah}" data-a="${a.numberInSurah}" role="button" tabindex="0">${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾</span>`).join(' ')}</div><div id="act" class="card" style="position:sticky;bottom:160px"><small>Toca una aleya para escucharla o guardarla</small><div class="row" hidden><button data-p="1">▶ ${tx('Escuchar')}</button><button data-f="1"></button></div></div>`);
+  :`<div class="card ar" lang="ar" style="margin-top:10px;text-align:justify;text-align-last:center;font-size:1.3rem;line-height:2.2;padding:10px 6px;margin-left:-10px;margin-right:-10px">${ar.ayahs.map(a=>`<span id="a${a.numberInSurah}" data-a="${a.numberInSurah}" role="button" tabindex="0">${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾</span>`).join(' ')}</div><p style="text-align:center"><small>Toca una aleya para escucharla o guardarla</small></p><div id="act" class="card" hidden style="position:fixed;left:8px;right:8px;max-width:880px;margin:auto;padding:8px 12px;box-shadow:0 0 0 1px var(--gold)"><small></small><div class="row" hidden><button data-p="1">▶ ${tx('Escuchar')}</button><button data-f="1"></button></div></div>`);
  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;save('mode',mode);route()});
  app.querySelectorAll('[data-a]').forEach(x=>x.onclick=x.onkeydown=e=>{
   if(e.type==='keydown'&&e.key!=='Enter')return;
   const i=x.dataset.a,box=$('#act'),f=box.querySelector('[data-f]');
-  app.querySelectorAll('[data-a]').forEach(y=>y.style.color='');x.style.color='var(--gold)';
+  const cerrar=!box.hidden&&x.style.color!=='';
+  app.querySelectorAll('[data-a]').forEach(y=>y.style.color='');
+  if(cerrar){box.hidden=true;return}
+  box.hidden=false;box.style.bottom=$('#player').offsetHeight+6+'px';x.style.color='var(--gold)';
   box.querySelector('small').textContent='Aleya '+i;box.querySelector('.row').hidden=false;
   box.querySelector('[data-p]').dataset.p=i;f.dataset.f=i;f.textContent=fav.a[n+':'+i]?'★ '+tx('Guardada'):'☆ '+tx('Favorita');
  });
