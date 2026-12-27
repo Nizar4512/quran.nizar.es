@@ -377,5 +377,163 @@ fill=async d=>{
 trad(document.body);route();
 })();
 </script>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const cfg = get('qx_cfg', { salat: false, antes: 10, dua: false, hora: '09:00' });
+let pos = get('qx_pos', null), horas = null, dia = '', rumbo = null;
+const NOMBRES = { Fajr: 'Fayr', Dhuhr: 'Duhr', Asr: 'Asr', Maghrib: 'Magrib', Isha: 'Isha' };
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+header nav{display:none}header{justify-content:space-between}
+#qx-btn{flex:none;margin:8px 0;width:46px;height:46px;padding:0;border-radius:12px;border:1px solid #d4af37;background:#064e3b;color:#d4af37;font-size:24px}
+#qx-panel{position:fixed;top:0;right:0;bottom:0;width:min(340px,88vw);z-index:10000;background:#064e3b;color:#fff;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 30px;transform:translateX(105%);transition:.25s;font-family:system-ui;box-sizing:border-box}
+#qx-panel.on{transform:none}
+#qx-panel h3{color:#d4af37;margin:20px 0 8px;font-size:15px}
+#qx-panel button.op{display:block;width:100%;text-align:left;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #d4af3755;background:#ffffff10;color:#fff;font-size:15px}
+#qx-panel input,#qx-panel select{font-size:16px;margin:4px;border-radius:6px;padding:4px}
+#qx-dial{position:relative;width:200px;height:200px;margin:12px auto;border:3px solid #d4af37;border-radius:50%}
+#qx-flecha{position:absolute;inset:0;font-size:40px;text-align:center;padding-top:8px}
+#qx-aviso{position:fixed;left:10px;right:10px;top:calc(70px + env(safe-area-inset-top));z-index:10001;background:#fff;color:#064e3b;border:2px solid #d4af37;border-radius:12px;padding:14px;display:none;font-family:system-ui}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', `
+<aside id="qx-panel">
+<button class="op" id="qx-x">✕ Cerrar</button>
+<h3>📖 Secciones</h3><div id="qx-sec"></div>
+<h3>🕌 Próximo salat</h3><p id="qx-prox">Activa tu ubicación</p><div id="qx-lista"></div>
+<small>Usa la ciudad que elijas en la sección Salat.</small>
+<h3>🧭 Qibla</h3><p id="qx-q">Cargando…</p>
+<div id="qx-dial"><div id="qx-flecha">🕋<br>▲</div></div>
+<button class="op" id="qx-brujula">Activar brújula</button>
+<h3>🔔 Recordatorios</h3>
+<label><input type="checkbox" id="qx-salat"> Salat, avisar</label><select id="qx-antes"><option>5</option><option>10</option><option>15</option><option>30</option></select>min antes<br>
+<label><input type="checkbox" id="qx-dua"> Dua diaria a las</label><input type="time" id="qx-hora">
+<button class="op" id="qx-perm">Permitir notificaciones</button>
+<small>Los avisos solo funcionan con la web abierta.</small>
+</aside><div id="qx-aviso"></div>`);
+
+document.querySelector('header').insertAdjacentHTML('afterbegin','<button id="qx-btn" aria-label="Menú">☰</button>');
+$('#qx-btn').onclick = () => {
+  $('#qx-sec').replaceChildren(...[...document.querySelectorAll('#nav a')].map(a => {
+    const b = document.createElement('button');
+    b.className = 'op'; b.textContent = a.textContent;
+    b.onclick = () => { a.click(); $('#qx-x').click(); };
+    return b;
+  }));
+  $('#qx-panel').classList.add('on');
+  elegirLugar();
+};
+$('#qx-x').onclick = () => $('#qx-panel').classList.remove('on');
+
+let zona, ciudad, metodo;
+async function elegirLugar() {
+  const c = load('city', 'Pamplona'), m = load('metodo', 3);
+  if (c === ciudad && m === metodo && horas) return;
+  ciudad = c; metodo = m; horas = null;
+  if (c === 'geo') {
+    try {
+      const g = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { timeout: 15000 }));
+      pos = { lat: g.coords.latitude, lon: g.coords.longitude };
+    } catch { ciudad = null; $('#qx-prox').textContent = 'Permite la ubicación.'; return; }
+    zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } else {
+    const l = CITIES[c] || CITIES.Pamplona;
+    pos = { lat: l[0], lon: l[1] }; zona = l[2];
+  }
+  pintarQibla(); cargarHoras();
+}
+const fecha = () => new Date().toLocaleDateString('en-GB', { timeZone: zona }).replace(/\//g, '-');
+
+async function cargarHoras() {
+  const f = fecha();
+  try {
+    const r = await fetch(`https://api.aladhan.com/v1/timings/${f}?latitude=${pos.lat}&longitude=${pos.lon}&method=${metodo}&timezonestring=${zona}`);
+    horas = (await r.json()).data.timings; dia = f; revisar();
+  } catch { ciudad = null; $('#qx-prox').textContent = 'No se pudieron cargar los horarios.'; }
+}
+
+function qibla() {
+  if (!pos) return null;
+  const r = Math.PI / 180, a = pos.lat * r, k = 21.4225 * r, dl = (39.8262 - pos.lon) * r;
+  return (Math.atan2(Math.sin(dl), Math.cos(a) * Math.tan(k) - Math.sin(a) * Math.cos(dl)) / r + 360) % 360;
+}
+function pintarQibla() {
+  const q = qibla(); if (q === null) return;
+  const giro = rumbo === null ? q : (q - rumbo + 360) % 360;
+  $('#qx-flecha').style.transform = `rotate(${giro}deg)`;
+  const ok = rumbo !== null && (giro < 5 || giro > 355);
+  $('#qx-dial').style.background = ok ? '#22c55e55' : '';
+  $('#qx-q').textContent = ok ? '✅ Alineado: coloca la alfombra hacia delante'
+    : `Qibla a ${Math.round(q)}° desde el norte. ` + (rumbo === null ? 'Activa la brújula.' : 'Gira hasta que la flecha apunte arriba.');
+}
+function orientar(e) {
+  if (e.webkitCompassHeading != null) rumbo = e.webkitCompassHeading;
+  else if (e.absolute && e.alpha != null) rumbo = 360 - e.alpha;
+  else return;
+  pintarQibla();
+}
+$('#qx-brujula').onclick = async () => {
+  try {
+    if (window.DeviceOrientationEvent?.requestPermission &&
+        await DeviceOrientationEvent.requestPermission() !== 'granted') return;
+    addEventListener('deviceorientationabsolute', orientar);
+    addEventListener('deviceorientation', orientar);
+  } catch { $('#qx-q').textContent = 'No se pudo activar la brújula.'; }
+};
+async function avisar(titulo, texto) {
+  const c = $('#qx-aviso');
+  c.textContent = `${titulo}: ${texto} (toca para cerrar)`; c.style.display = 'block';
+  c.onclick = () => c.style.display = 'none';
+  if (window.Notification?.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    reg ? reg.showNotification(titulo, { body: texto }) : new Notification(titulo, { body: texto });
+  } catch {}
+}
+function unaVez(id) {
+  const k = new Date().toDateString() + id, h = get('qx_hechos', []);
+  if (h.includes(k)) return false;
+  set('qx_hechos', [...h.slice(-20), k]); return true;
+}
+function revisar() {
+  const ahora = new Date();
+  if (load('city', 'Pamplona') !== ciudad || load('metodo', 3) !== metodo) { elegirLugar(); return; }
+  if (horas && dia !== fecha()) { cargarHoras(); return; }
+  const local = ahora.getHours() * 60 + ahora.getMinutes();
+  const aMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  if (cfg.dua) {
+    const paso = local - aMin(cfg.hora);
+    if (paso >= 0 && paso < 5 && unaVez('dua'))
+      avisar('🤲 Recuerda tu dua', 'Rabbana atina fid-dunya hasanah wa fil-akhirati hasanah wa qina adhaban-nar (2:201)');
+  }
+  if (!horas) return;
+  const hz = ahora.toLocaleTimeString('en-GB', { timeZone: zona }).slice(0, 5), min = aMin(hz);
+  const lista = Object.keys(NOMBRES).map(k => ({ k, n: NOMBRES[k], m: aMin(horas[k]), h: horas[k].slice(0, 5) }));
+  $('#qx-lista').textContent = lista.map(s => `${s.n} ${s.h}`).join(' · ');
+  const s = lista.find(x => x.m > min) || lista[0];
+  const falta = (s.m - min + 1440) % 1440;
+  $('#qx-prox').textContent = `${s.n} a las ${s.h}: quedan ${Math.floor(falta / 60)} h ${falta % 60} min`;
+  if (!cfg.salat) return;
+  if (falta <= cfg.antes && unaVez('pre' + s.k)) avisar('🕌 ' + s.n, `Quedan ${falta} minutos`);
+  const ya = lista.find(x => min - x.m >= 0 && min - x.m < 5);
+  if (ya && unaVez('ya' + ya.k)) avisar('🕌 ' + ya.n, 'Es la hora del salat');
+}
+
+for (const [id, clave, prop] of [['salat', 'salat', 'checked'], ['antes', 'antes', 'value'], ['dua', 'dua', 'checked'], ['hora', 'hora', 'value']]) {
+  const el = $('#qx-' + id);
+  el[prop] = cfg[clave];
+  el.onchange = () => { cfg[clave] = el[prop]; set('qx_cfg', cfg); revisar(); };
+}
+$('#qx-perm').onclick = async () => {
+  if (!window.Notification) return avisar('Aviso', 'En iPhone, añade antes la web a la pantalla de inicio');
+  if (await Notification.requestPermission() === 'granted') avisar('Listo', 'Notificaciones activadas');
+};
+navigator.serviceWorker?.getRegistration().then(r => r || navigator.serviceWorker.register('quran-sw.js')).catch(() => {});
+elegirLugar();
+setInterval(revisar, 20000);
+})();
+</script>
 </body>
 </html>
