@@ -378,6 +378,42 @@ trad(document.body);route();
 })();
 </script>
 <script>
+const QX = {
+'✕ Cerrar':['✕ Close','✕ Fermer','✕ إغلاق'],
+'📖 Secciones':['📖 Sections','📖 Sections','📖 الأقسام'],
+'🕌 Próximo salat':['🕌 Next prayer','🕌 Prochaine prière','🕌 الصلاة القادمة'],
+'Usa la ciudad que elijas en la sección Salat.':['Uses the city chosen in the Salat section.','Utilise la ville choisie dans la section Salat.','حسب المدينة المختارة في قسم الصلاة.'],
+'🧭 Qibla':['🧭 Qibla','🧭 Qibla','🧭 القبلة'],
+'Cargando…':['Loading…','Chargement…','جارٍ التحميل…'],
+'Activar brújula':['Enable compass','Activer la boussole','تفعيل البوصلة'],
+'🔔 Recordatorios':['🔔 Reminders','🔔 Rappels','🔔 التذكيرات'],
+'Salat, avisar':['Prayer, alert','Prière, alerter','تنبيه الصلاة قبل'],
+'min antes':['min before','min avant','دقيقة'],
+'Dua diaria a las':['Daily dua at','Invocation à','الدعاء اليومي الساعة'],
+'Permitir notificaciones':['Allow notifications','Autoriser les notifications','السماح بالإشعارات'],
+'Los avisos solo funcionan con la web abierta.':['Alerts only work while the site is open.','Les alertes marchent seulement site ouvert.','التنبيهات تعمل فقط والموقع مفتوح.'],
+'Fayr':['Fajr','Fajr','الفجر'],'Duhr':['Dhuhr','Dhuhr','الظهر'],'Asr':['Asr','Asr','العصر'],'Magrib':['Maghrib','Maghrib','المغرب'],'Isha':['Isha','Isha','العشاء'],
+'{n} a las {h}: quedan {x} h {y} min':['{n} at {h}: {x} h {y} min left','{n} à {h} : dans {x} h {y} min','{n} الساعة {h}: بقي {x} س و {y} د'],
+'Quedan {x} minutos':['{x} minutes left','Dans {x} minutes','بقي {x} دقيقة'],
+'Es la hora del salat':['It is prayer time','C’est l’heure de la prière','حان وقت الصلاة'],
+'✅ Alineado: coloca la alfombra hacia delante':['✅ Aligned: place the mat straight ahead','✅ Aligné : posez le tapis droit devant','✅ أنت باتجاه القبلة، ضع السجادة أمامك'],
+'Qibla a {x}° desde el norte.':['Qibla at {x}° from north.','Qibla à {x}° du nord.','القبلة على {x}° من الشمال.'],
+'Activa la brújula.':['Enable the compass.','Activez la boussole.','فعّل البوصلة.'],
+'Gira hasta que la flecha apunte arriba.':['Turn until the arrow points up.','Tournez jusqu’à ce que la flèche pointe en haut.','استدر حتى يشير السهم إلى الأعلى.'],
+'No se pudo activar la brújula.':['Could not enable the compass.','Impossible d’activer la boussole.','تعذر تفعيل البوصلة.'],
+'Permite la ubicación.':['Allow location access.','Autorisez la localisation.','اسمح بالوصول إلى الموقع.'],
+'No se pudieron cargar los horarios.':['Could not load prayer times.','Impossible de charger les horaires.','تعذر تحميل المواقيت.'],
+'🤲 Recuerda tu dua':['🤲 Remember your dua','🤲 Pensez à votre invocation','🤲 تذكّر دعاءك'],
+'toca para cerrar':['tap to close','touchez pour fermer','اضغط للإغلاق'],
+'Listo':['Done','Terminé','تم'],'Aviso':['Notice','Avis','تنبيه'],
+'Notificaciones activadas':['Notifications enabled','Notifications activées','تم تفعيل الإشعارات'],
+'En iPhone, añade antes la web a la pantalla de inicio':['On iPhone, first add the site to the home screen','Sur iPhone, ajoutez d’abord le site à l’écran d’accueil','على الآيفون أضف الموقع أولاً إلى الشاشة الرئيسية'],
+'⬇️ Guardar el Corán sin conexión':['⬇️ Save the Quran offline','⬇️ Enregistrer le Coran hors ligne','⬇️ حفظ القرآن للقراءة بدون إنترنت'],
+'Guardando…':['Saving…','Enregistrement…','جارٍ الحفظ…'],
+'✅ Texto guardado sin conexión':['✅ Text saved offline','✅ Texte enregistré','✅ تم حفظ النص'],
+'Se interrumpió. Toca para seguir':['Interrupted. Tap to resume','Interrompu. Touchez pour reprendre','توقف الحفظ، اضغط للمتابعة'],
+};
+const qx = (k, v = {}) => (QX[k]?.[['en','fr','ar'].indexOf(lang)] ?? k).replace(/\{(\w)\}/g, (_, c) => v[c]);
 (() => {
 const $ = s => document.querySelector(s);
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -397,6 +433,9 @@ header nav{display:none}header{justify-content:space-between}
 #qx-dial{position:relative;width:200px;height:200px;margin:12px auto;border:3px solid #d4af37;border-radius:50%}
 #qx-flecha{position:absolute;inset:0;font-size:40px;text-align:center;padding-top:8px}
 #qx-aviso{position:fixed;left:10px;right:10px;top:calc(70px + env(safe-area-inset-top));z-index:10001;background:#fff;color:#064e3b;border:2px solid #d4af37;border-radius:12px;padding:14px;display:none;font-family:system-ui}
+#qx-panel .qx-fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+#qx-panel .qx-fila input,#qx-panel .qx-fila select{width:auto;margin:0}
+#qx-panel .qx-fila input[type=checkbox]{width:24px;height:24px}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', `
 <aside id="qx-panel">
@@ -408,8 +447,8 @@ document.body.insertAdjacentHTML('beforeend', `
 <div id="qx-dial"><div id="qx-flecha">🕋<br>▲</div></div>
 <button class="op" id="qx-brujula">Activar brújula</button>
 <h3>🔔 Recordatorios</h3>
-<label><input type="checkbox" id="qx-salat"> Salat, avisar</label><select id="qx-antes"><option>5</option><option>10</option><option>15</option><option>30</option></select>min antes<br>
-<label><input type="checkbox" id="qx-dua"> Dua diaria a las</label><input type="time" id="qx-hora">
+<div class="qx-fila"><input type="checkbox" id="qx-salat"><span>Salat, avisar</span><select id="qx-antes"><option>5</option><option>10</option><option>15</option><option>30</option></select><span>min antes</span></div>
+<div class="qx-fila"><input type="checkbox" id="qx-dua"><span>Dua diaria a las</span><input type="time" id="qx-hora"></div>
 <button class="op" id="qx-perm">Permitir notificaciones</button>
 <small>Los avisos solo funcionan con la web abierta.</small>
 </aside><div id="qx-aviso"></div>`);
@@ -425,6 +464,8 @@ $('#qx-btn').onclick = () => {
   $('#qx-panel').classList.add('on');
   elegirLugar();
 };
+const w = document.createTreeWalker($('#qx-panel'), NodeFilter.SHOW_TEXT);
+while (w.nextNode()) { const n = w.currentNode, k = n.data.trim(); if (QX[k]) n.data = n.data.replace(k, qx(k)); }
 $('#qx-x').onclick = () => $('#qx-panel').classList.remove('on');
 
 let zona, ciudad, metodo;
@@ -436,7 +477,7 @@ async function elegirLugar() {
     try {
       const g = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { timeout: 15000 }));
       pos = { lat: g.coords.latitude, lon: g.coords.longitude };
-    } catch { ciudad = null; $('#qx-prox').textContent = 'Permite la ubicación.'; return; }
+    } catch { ciudad = null; $('#qx-prox').textContent = qx('Permite la ubicación.'); return; }
     zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
   } else {
     const l = CITIES[c] || CITIES.Pamplona;
@@ -451,7 +492,7 @@ async function cargarHoras() {
   try {
     const r = await fetch(`https://api.aladhan.com/v1/timings/${f}?latitude=${pos.lat}&longitude=${pos.lon}&method=${metodo}&timezonestring=${zona}`);
     horas = (await r.json()).data.timings; dia = f; revisar();
-  } catch { ciudad = null; $('#qx-prox').textContent = 'No se pudieron cargar los horarios.'; }
+  } catch { ciudad = null; $('#qx-prox').textContent = qx('No se pudieron cargar los horarios.'); }
 }
 
 function qibla() {
@@ -465,8 +506,8 @@ function pintarQibla() {
   $('#qx-flecha').style.transform = `rotate(${giro}deg)`;
   const ok = rumbo !== null && (giro < 5 || giro > 355);
   $('#qx-dial').style.background = ok ? '#22c55e55' : '';
-  $('#qx-q').textContent = ok ? '✅ Alineado: coloca la alfombra hacia delante'
-    : `Qibla a ${Math.round(q)}° desde el norte. ` + (rumbo === null ? 'Activa la brújula.' : 'Gira hasta que la flecha apunte arriba.');
+  $('#qx-q').textContent = ok ? qx('✅ Alineado: coloca la alfombra hacia delante')
+    : qx('Qibla a {x}° desde el norte.', { x: Math.round(q) }) + ' ' + qx(rumbo === null ? 'Activa la brújula.' : 'Gira hasta que la flecha apunte arriba.');
 }
 function orientar(e) {
   if (e.webkitCompassHeading != null) rumbo = e.webkitCompassHeading;
@@ -480,11 +521,11 @@ $('#qx-brujula').onclick = async () => {
         await DeviceOrientationEvent.requestPermission() !== 'granted') return;
     addEventListener('deviceorientationabsolute', orientar);
     addEventListener('deviceorientation', orientar);
-  } catch { $('#qx-q').textContent = 'No se pudo activar la brújula.'; }
+  } catch { $('#qx-q').textContent = qx('No se pudo activar la brújula.'); }
 };
 async function avisar(titulo, texto) {
   const c = $('#qx-aviso');
-  c.textContent = `${titulo}: ${texto} (toca para cerrar)`; c.style.display = 'block';
+  c.textContent = `${titulo}: ${texto} (${qx('toca para cerrar')})`; c.style.display = 'block';
   c.onclick = () => c.style.display = 'none';
   if (window.Notification?.permission !== 'granted') return;
   try {
@@ -506,19 +547,19 @@ function revisar() {
   if (cfg.dua) {
     const paso = local - aMin(cfg.hora);
     if (paso >= 0 && paso < 5 && unaVez('dua'))
-      avisar('🤲 Recuerda tu dua', 'Rabbana atina fid-dunya hasanah wa fil-akhirati hasanah wa qina adhaban-nar (2:201)');
+      avisar(qx('🤲 Recuerda tu dua'), lang === 'ar' ? 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ' : 'Rabbana atina fid-dunya hasanah wa fil-akhirati hasanah wa qina adhaban-nar (2:201)');
   }
   if (!horas) return;
   const hz = ahora.toLocaleTimeString('en-GB', { timeZone: zona }).slice(0, 5), min = aMin(hz);
-  const lista = Object.keys(NOMBRES).map(k => ({ k, n: NOMBRES[k], m: aMin(horas[k]), h: horas[k].slice(0, 5) }));
+  const lista = Object.keys(NOMBRES).map(k => ({ k, n: qx(NOMBRES[k]), m: aMin(horas[k]), h: horas[k].slice(0, 5) }));
   $('#qx-lista').textContent = lista.map(s => `${s.n} ${s.h}`).join(' · ');
   const s = lista.find(x => x.m > min) || lista[0];
   const falta = (s.m - min + 1440) % 1440;
-  $('#qx-prox').textContent = `${s.n} a las ${s.h}: quedan ${Math.floor(falta / 60)} h ${falta % 60} min`;
+  $('#qx-prox').textContent = qx('{n} a las {h}: quedan {x} h {y} min', { n: s.n, h: s.h, x: Math.floor(falta / 60), y: falta % 60 });
   if (!cfg.salat) return;
-  if (falta <= cfg.antes && unaVez('pre' + s.k)) avisar('🕌 ' + s.n, `Quedan ${falta} minutos`);
+  if (falta <= cfg.antes && unaVez('pre' + s.k)) avisar('🕌 ' + s.n, qx('Quedan {x} minutos', { x: falta }));
   const ya = lista.find(x => min - x.m >= 0 && min - x.m < 5);
-  if (ya && unaVez('ya' + ya.k)) avisar('🕌 ' + ya.n, 'Es la hora del salat');
+  if (ya && unaVez('ya' + ya.k)) avisar('🕌 ' + ya.n, qx('Es la hora del salat'));
 }
 
 for (const [id, clave, prop] of [['salat', 'salat', 'checked'], ['antes', 'antes', 'value'], ['dua', 'dua', 'checked'], ['hora', 'hora', 'value']]) {
@@ -527,12 +568,59 @@ for (const [id, clave, prop] of [['salat', 'salat', 'checked'], ['antes', 'antes
   el.onchange = () => { cfg[clave] = el[prop]; set('qx_cfg', cfg); revisar(); };
 }
 $('#qx-perm').onclick = async () => {
-  if (!window.Notification) return avisar('Aviso', 'En iPhone, añade antes la web a la pantalla de inicio');
-  if (await Notification.requestPermission() === 'granted') avisar('Listo', 'Notificaciones activadas');
+  if (!window.Notification) return avisar(qx('Aviso'), qx('En iPhone, añade antes la web a la pantalla de inicio'));
+  if (await Notification.requestPermission() === 'granted') avisar(qx('Listo'), qx('Notificaciones activadas'));
 };
-navigator.serviceWorker?.getRegistration().then(r => r || navigator.serviceWorker.register('quran-sw.js')).catch(() => {});
+navigator.serviceWorker?.register('quran-sw.js').catch(() => {});
 elegirLugar();
 setInterval(revisar, 20000);
+})();
+</script>
+<script>
+(() => {
+const app = document.querySelector('#app');
+let espera;
+addEventListener('scroll', () => {
+  clearTimeout(espera);
+  espera = setTimeout(() => {
+    if (!location.hash.startsWith('#sura/')) return;
+    const top = document.querySelector('header').offsetHeight + 20;
+    const v = [...app.querySelectorAll('[id^="a"]')].find(e => /^a\d+$/.test(e.id) && e.getBoundingClientRect().bottom > top);
+    if (!v) return;
+    save('ultima', { n: parseInt(location.hash.slice(6)), v: +v.id.slice(1), nombre: app.querySelector('h2')?.textContent || '' });
+  }, 300);
+}, { passive: true });
+
+function seguir() {
+  const u = load('ultima', null);
+  if (!u || !['', '#', '#inicio'].includes(location.hash) || document.querySelector('#qx-seguir')) return;
+  const t = { es: ['Continuar donde lo dejaste', 'aleya'], en: ['Continue where you left off', 'verse'], fr: ['Reprendre la lecture', 'verset'], ar: ['تابع القراءة', 'آية'] }[lang];
+  app.insertAdjacentHTML('afterbegin', `<a id="qx-seguir" class="card" style="margin-bottom:12px" href="#sura/${u.n}:${u.v}"><span><b>📖 ${t[0]}</b><br><small>${esc(u.nombre)} · ${t[1]} ${u.v}</small></span><span>›</span></a>`);
+}
+addEventListener('hashchange', seguir);
+seguir();
+
+const b = document.createElement('button');
+b.className = 'op'; b.textContent = qx('⬇️ Guardar el Corán sin conexión');
+document.querySelector('#qx-sec').after(b);
+b.onclick = async () => {
+  b.disabled = true;
+  try {
+    const caja = await caches.open('quran-datos');
+    const urls = [API + '/surah', ...Array.from({ length: 114 }, (_, i) => `${API}/surah/${i + 1}/editions/quran-uthmani,${ED[lang]}`)];
+    for (const [i, url] of urls.entries()) {
+      if (!await caja.match(url)) {
+        const r = await fetch(url);
+        if (!r.ok) throw Error(r.status);
+        await caja.put(url, r);
+        await new Promise(ok => setTimeout(ok, 300));
+      }
+      b.textContent = `${qx('Guardando…')} ${i + 1}/${urls.length}`;
+    }
+    b.textContent = qx('✅ Texto guardado sin conexión');
+  } catch { b.textContent = qx('Se interrumpió. Toca para seguir'); }
+  b.disabled = false;
+};
 })();
 </script>
 </body>
