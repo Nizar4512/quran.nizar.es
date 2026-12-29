@@ -61,6 +61,13 @@ header nav{flex:1;min-width:0;margin:0}
 <select id="rec" aria-label="Recitador"></select>
 </div></div></div>
 <script>
+const fetchOriginal = window.fetch.bind(window);
+window.fetch = (u, o) => fetchOriginal(
+  typeof u === 'string' && u.includes('api.aladhan.com')
+    ? u.replace('method=3&', 'method=2&tune=0,0,0,1,0,1,0,1,0&')
+    : u, o);
+</script>
+<script>
 'use strict';
 const API='https://api.alquran.cloud/v1',CDN='https://cdn.islamic.network/quran/';
 const $=s=>document.querySelector(s),app=$('#app');
@@ -226,7 +233,7 @@ async sura(p,my){
  if(go)$('#a'+go)?.scrollIntoView({block:'center'});
 },
 async salat(_,my){
- app.innerHTML='<h2>Salat</h2><input id="bc" placeholder="Busca cualquier ciudad del mundo" aria-label="Buscar ciudad"><button id="bb" class="pri">Buscar ciudad</button><div id="br" class="row"></div><select id="ci" aria-label="Ciudad"></select><select id="m" aria-label="Método de cálculo"><option value="3">Liga Mundial Islámica</option><option value="21">Marruecos</option><option value="12">UOIF (Francia)</option></select><div id="h"></div>';
+ app.innerHTML='<h2>Salat</h2><input id="bc" placeholder="Busca cualquier ciudad del mundo" aria-label="Buscar ciudad"><button id="bb" class="pri">Buscar ciudad</button><div id="br" class="row"></div><select id="ci" aria-label="Ciudad"></select><select id="m" aria-label="Método de cálculo"><option value="3">Mezquita Assalam (15°)</option><option value="21">Marruecos</option><option value="12">UOIF (Francia)</option></select><div id="h"></div>';
  const sel=$('#m'),box=$('#h'),ci=$('#ci');sel.value=load('metodo',3);
  ci.innerHTML=Object.keys(CITIES).map(c=>`<option>${c}</option>`).join('')+`<option value="geo">📍 ${tx('Mi ubicación')}</option>`;
  ci.value=load('city','Pamplona');if(!ci.value)ci.value='Pamplona';
@@ -625,3 +632,4 @@ b.onclick = async () => {
 </script>
 </body>
 </html>
+
