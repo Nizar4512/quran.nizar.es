@@ -61,11 +61,15 @@ header nav{flex:1;min-width:0;margin:0}
 <select id="rec" aria-label="Recitador"></select>
 </div></div></div>
 <script>
-const fetchOriginal = window.fetch.bind(window);
-window.fetch = (u, o) => fetchOriginal(
-  typeof u === 'string' && u.includes('api.aladhan.com')
-    ? u.replace('method=3&', 'method=2&tune=0,0,0,1,0,1,0,1,0&')
-    : u, o);
+const ubicacion = () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(
+  g => ok([g.coords.latitude, g.coords.longitude, Intl.DateTimeFormat().resolvedOptions().timeZone]),
+  no, { timeout: 15000, maximumAge: 600000 }));
+/* Cerca de Pamplona: 15° como la mezquita Assalam. En el resto AlAdhan elige el método según el lugar. */
+const urlHoras = (dia, lat, lon, zona) => {
+  const cerca = Math.hypot(lat - 42.8125, (lon + 1.6458) * .73) < 1;
+  return `https://api.aladhan.com/v1/timings/${dia}?latitude=${lat}&longitude=${lon}&timezonestring=${zona}`
+    + (cerca ? '&method=2&tune=0,0,0,1,0,1,0,1,0' : '');
+};
 </script>
 <script>
 'use strict';
@@ -233,23 +237,22 @@ async sura(p,my){
  if(go)$('#a'+go)?.scrollIntoView({block:'center'});
 },
 async salat(_,my){
- app.innerHTML='<h2>Salat</h2><input id="bc" placeholder="Busca cualquier ciudad del mundo" aria-label="Buscar ciudad"><button id="bb" class="pri">Buscar ciudad</button><div id="br" class="row"></div><select id="ci" aria-label="Ciudad"></select><select id="m" aria-label="Método de cálculo"><option value="3">Mezquita Assalam (15°)</option><option value="21">Marruecos</option><option value="12">UOIF (Francia)</option></select><div id="h"></div>';
- const sel=$('#m'),box=$('#h'),ci=$('#ci');sel.value=load('metodo',3);
- ci.innerHTML=Object.keys(CITIES).map(c=>`<option>${c}</option>`).join('')+`<option value="geo">📍 ${tx('Mi ubicación')}</option>`;
- ci.value=load('city','Pamplona');if(!ci.value)ci.value='Pamplona';
+ app.innerHTML='<h2>Salat</h2><div id="h"></div>';
+ const box=$('#h');
  const run=async()=>{
-  const m=sel.value;save('metodo',+m);const c=ci.value;save('city',c);box.innerHTML=`<p>${tx('Cargando horarios…')}</p>`;
-  let lugar=CITIES[c];
-  if(c==='geo')try{const g=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:15000}));lugar=[g.coords.latitude,g.coords.longitude,Intl.DateTimeFormat().resolvedOptions().timeZone]}
-  catch(e){box.innerHTML='<p>No se pudo obtener tu ubicación. Activa el permiso o elige una ciudad.</p>';return}
+  box.innerHTML=`<p>${tx('Cargando horarios…')}</p>`;
+  let lugar;
+  try{lugar=await ubicacion()}
+  catch(e){if(my!==view)return;box.innerHTML='<div class="card"><p>No se pudo obtener tu ubicación. Activa el permiso de ubicación.</p><div class="row"><button class="pri">Reintentar</button></div></div>';box.querySelector('button').onclick=run;return}
+  if(my!==view)return;
   const [lat,lon,zona]=lugar,ahora=new Date(),tz={timeZone:zona};
   const dia=ahora.toLocaleDateString('en-GB',tz).replace(/\//g,'-');
   try{
-   const r=await fetch(`https://api.aladhan.com/v1/timings/${dia}?latitude=${lat}&longitude=${lon}&method=${m}&timezonestring=${zona}`);
+   const r=await fetch(urlHoras(dia,lat,lon,zona));
    if(!r.ok)throw Error(r.status);
    const data=(await r.json()).data,t=data.timings,hj=data.date.hijri;
    const MESES=['Muharram','Safar','Rabi al-Awwal','Rabi al-Thani','Yumada al-Ula','Yumada al-Thania','Rayab','Shaaban','Ramadán','Shawwal','Dhu al-Qada','Dhu al-Hiyya'];
-   if(my!==view||m!==sel.value||c!==ci.value)return;
+   if(my!==view)return;
    const hora=ahora.toLocaleTimeString('en-GB',tz).slice(0,5);
    const L=[['Fajr','Fajr'],['Sunrise','Amanecer'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']];
    const prox=(L.find(x=>x[0]!=='Sunrise'&&t[x[0]].slice(0,5)>hora)||L[0])[0];
@@ -267,29 +270,6 @@ async salat(_,my){
    reloj=setInterval(tick,1000);tick();
   }catch(e){if(my===view)fail(box,run)}
  };
- sel.onchange=ci.onchange=run;
- const buscar=async()=>{
-  const q=$('#bc').value.trim(),br=$('#br');if(q.length<2)return;
-  br.textContent='Buscando…';
-  try{
-   const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=${lang}`);
-   if(!r.ok)throw Error(r.status);
-   const L=(await r.json()).results||[];
-   if(my!==view||q!==$('#bc').value.trim())return;
-   br.innerHTML=L.length?'':'No se encontró esa ciudad.';
-   L.forEach(g=>{
-    const nom=[g.name,g.admin1,g.country].filter(Boolean).join(', '),b=document.createElement('button');
-    b.textContent=nom;br.append(b);
-    b.onclick=()=>{
-     CITIES[nom]=[g.latitude,g.longitude,g.timezone];
-     save('cities',{...load('cities',{}),[nom]:CITIES[nom]});
-     if(![...ci.options].some(o=>o.value===nom))ci.add(new Option(nom,nom));
-     ci.value=nom;br.innerHTML='';$('#bc').value='';run();
-    };
-   });
-  }catch(e){br.textContent='No se pudo buscar. Vuelve a intentarlo.'}
- };
- $('#bb').onclick=buscar;$('#bc').onkeydown=e=>e.key==='Enter'&&buscar();
  run();
 },
 duas(){
@@ -347,7 +327,7 @@ onhashchange=route;route();
 /* Traducciones de QURAN. Cargar después del script principal. */
 'use strict';
 (()=>{
-Object.assign(D,{"Elige una sura o aleya para escuchar":["Choose a surah or verse to listen","Choisissez une sourate ou un verset","اختر سورة أو آية للاستماع"],"Cargando audio…":["Loading audio…","Chargement de l’audio…","جار تحميل الصوت…"],"Pulsa ▶ para escuchar":["Press ▶ to listen","Appuyez sur ▶ pour écouter","اضغط ▶ للاستماع"],"Audio no disponible. Prueba otro recitador o pulsa ▶.":["Audio unavailable. Try another reciter or press ▶.","Audio indisponible. Essayez un autre récitateur ou appuyez sur ▶.","الصوت غير متاح. جرّب قارئا آخر أو اضغط ▶."],"No se pudo cargar el audio. Vuelve a intentarlo.":["Could not load audio. Try again.","Impossible de charger l’audio. Réessayez.","تعذر تحميل الصوت. حاول مجددا."],"sura completa":["full surah","sourate complète","السورة كاملة"],"aleya":["verse","verset","الآية"],"Aleya":["Verse","Verset","الآية"],"aleyas":["verses","versets","آيات"],"Aleyas":["Verses","Versets","الآيات"],"Mecana":["Meccan","Mecquoise","مكية"],"Medinense":["Medinan","Médinoise","مدنية"],"No se pudo cargar. Revisa tu conexión.":["Could not load. Check your connection.","Échec du chargement. Vérifiez votre connexion.","تعذر التحميل. تحقق من الاتصال."],"Reintentar":["Retry","Réessayer","إعادة المحاولة"],"Cargando suras…":["Loading surahs…","Chargement des sourates…","جار تحميل السور…"],"Cargando sura…":["Loading surah…","Chargement de la sourate…","جار تحميل السورة…"],"Cargando":["Loading","Chargement","جار تحميل"],"Nombre o número de sura":["Surah name or number","Nom ou numéro de sourate","اسم السورة أو رقمها"],"Ir a una sura…":["Go to a surah…","Aller à une sourate…","انتقل إلى سورة…"],"Sin resultados.":["No results.","Aucun résultat.","لا توجد نتائج."],"Toca una aleya para escucharla o guardarla":["Tap a verse to listen or save it","Touchez un verset pour l’écouter ou l’enregistrer","المس آية للاستماع إليها أو حفظها"],"Busca cualquier ciudad del mundo":["Search any city in the world","Cherchez une ville du monde","ابحث عن أي مدينة في العالم"],"Buscar ciudad":["Search city","Chercher une ville","ابحث عن مدينة"],"Liga Mundial Islámica":["Muslim World League","Ligue islamique mondiale","رابطة العالم الإسلامي"],"Marruecos":["Morocco","Maroc","المغرب"],"UOIF (Francia)":["UOIF (France)","UOIF (France)","اتحاد المنظمات الإسلامية بفرنسا"],"No se pudo obtener tu ubicación. Activa el permiso o elige una ciudad.":["Could not get your location. Allow access or choose a city.","Position introuvable. Autorisez l’accès ou choisissez une ville.","تعذر تحديد موقعك. فعّل الإذن أو اختر مدينة."],"Horarios calculados. Compáralos con los de tu mezquita. La fecha islámica puede variar un día según el avistamiento de la luna.":["Calculated times. Check them with your mosque. The Islamic date may differ by a day.","Horaires calculés. Vérifiez auprès de votre mosquée. La date islamique peut varier d’un jour.","مواقيت حسابية، قارنها بمواقيت مسجدك. قد يختلف التاريخ الهجري بيوم حسب رؤية الهلال."],"Buscando…":["Searching…","Recherche…","جار البحث…"],"No se encontró esa ciudad.":["City not found.","Ville introuvable.","لم يتم العثور على المدينة."],"No se pudo buscar. Vuelve a intentarlo.":["Search failed. Try again.","La recherche a échoué. Réessayez.","تعذر البحث. حاول مجددا."],"Duas y adhkar":["Duas and adhkar","Douas et adhkar","الأدعية والأذكار"],"Meta":["Goal","Objectif","الهدف"],"Restar":["Subtract","Retirer","إنقاص"],"Sumar":["Add","Ajouter","إضافة"],"Reiniciar":["Reset","Réinitialiser","تصفير"],"Aleyas favoritas":["Favorite verses","Versets favoris","الآيات المفضلة"],"Duas favoritas":["Favorite duas","Douas favorites","الأدعية المفضلة"],"Eliminar":["Remove","Supprimer","حذف"],"Pulsa ☆ en una aleya para guardarla aquí.":["Tap ☆ on a verse to save it here.","Touchez ☆ sur un verset pour l’enregistrer ici.","اضغط ☆ على آية لحفظها هنا."],"No hay duas aquí.":["No duas here.","Aucune doua ici.","لا توجد أدعية هنا."],"Sura, número, dua, categoría o palabra":["Surah, number, dua, category or word","Sourate, numéro, doua, catégorie ou mot","سورة أو رقم أو دعاء أو كلمة"],"Suras":["Surahs","Sourates","السور"],"Copiar":["Copy","Copier","نسخ"],"Copiada":["Copied","Copié","تم النسخ"],"Del Corán":["From the Quran","Du Coran","من القرآن"],"Mañana":["Morning","Matin","الصباح"],"Tarde":["Evening","Soir","المساء"],"Antes de dormir":["Before sleep","Avant de dormir","قبل النوم"],"Al despertar":["On waking","Au réveil","عند الاستيقاظ"],"Comida":["Food","Repas","الطعام"],"Perdón":["Forgiveness","Pardon","الاستغفار"],"Protección":["Protection","Protection","الحماية"],"Viajar":["Travel","Voyage","السفر"],"Oración":["Prayer","Prière","الصلاة"],"Estudiar":["Study","Études","الدراسة"],"Momentos difíciles":["Hard times","Moments difficiles","الشدائد"],"Adhkar diarios":["Daily adhkar","Adhkar quotidiens","أذكار يومية"],"Bien en esta vida y en la otra":["Good in this life and the next","Le bien ici-bas et dans l’au-delà","خير الدنيا والآخرة"],"Firmeza del corazón":["A steadfast heart","La fermeté du cœur","ثبات القلب"],"Por los padres":["For parents","Pour les parents","للوالدين"],"Por la familia":["For family","Pour la famille","للأهل"],"Súplica de Adán":["Adam’s supplication","L’invocation d’Adam","دعاء آدم"],"Perdón y misericordia":["Forgiveness and mercy","Pardon et miséricorde","المغفرة والرحمة"],"No nos impongas cargas":["Do not burden us","Ne nous charge pas","لا تحمّلنا ما لا طاقة لنا به"],"Al subir al transporte":["Boarding transport","En montant dans un véhicule","ركوب وسيلة النقل"],"El retorno al Señor":["Return to the Lord","Le retour au Seigneur","الرجوع إلى الله"],"Constancia en la oración":["Constancy in prayer","La constance dans la prière","المداومة على الصلاة"],"Aumento de conocimiento":["Increase in knowledge","Plus de savoir","زيادة العلم"],"Súplica de Yunus":["Yunus’s supplication","L’invocation de Younous","دعاء يونس"],"Al amanecer":["At dawn","À l’aube","عند الصباح"],"Al atardecer":["At dusk","Au crépuscule","عند المساء"],"Al acostarse":["Lying down","Au coucher","عند النوم"],"Al levantarse":["Getting up","Au lever","عند القيام"],"Antes de comer":["Before eating","Avant le repas","قبل الأكل"],"Después de comer":["After eating","Après le repas","بعد الأكل"],"Refugio en Sus palabras":["Refuge in His words","Refuge dans Ses paroles","التعوذ بكلمات الله"],"Antes del taslim":["Before the taslim","Avant le taslim","قبل التسليم"],"En la angustia":["In distress","Dans l’angoisse","دعاء الكرب"],"Tahlil (100 veces al día)":["Tahlil (100 times a day)","Tahlil (100 fois par jour)","التهليل (١٠٠ مرة)"],"Glorificación y alabanza":["Glorification and praise","Glorification et louange","التسبيح والتحميد"],"Dos palabras amadas":["Two beloved phrases","Deux paroles aimées","كلمتان حبيبتان"],"Pamplona":["Pamplona","Pampelune","بامبلونا"],"Madrid":["Madrid","Madrid","مدريد"],"Barcelona":["Barcelona","Barcelone","برشلونة"],"Valencia":["Valencia","Valence","بلنسية"],"Bilbao":["Bilbao","Bilbao","بلباو"],"Zaragoza":["Zaragoza","Saragosse","سرقسطة"],"Sevilla":["Seville","Séville","إشبيلية"],"Tánger":["Tangier","Tanger","طنجة"],"Casablanca":["Casablanca","Casablanca","الدار البيضاء"],"La Meca":["Mecca","La Mecque","مكة المكرمة"],"suras y":["surahs and","sourates et","سورة و"],"juz":["juz","juz","جزءا"]});
+Object.assign(D,{"Elige una sura o aleya para escuchar":["Choose a surah or verse to listen","Choisissez une sourate ou un verset","اختر سورة أو آية للاستماع"],"Cargando audio…":["Loading audio…","Chargement de l’audio…","جار تحميل الصوت…"],"Pulsa ▶ para escuchar":["Press ▶ to listen","Appuyez sur ▶ pour écouter","اضغط ▶ للاستماع"],"Audio no disponible. Prueba otro recitador o pulsa ▶.":["Audio unavailable. Try another reciter or press ▶.","Audio indisponible. Essayez un autre récitateur ou appuyez sur ▶.","الصوت غير متاح. جرّب قارئا آخر أو اضغط ▶."],"No se pudo cargar el audio. Vuelve a intentarlo.":["Could not load audio. Try again.","Impossible de charger l’audio. Réessayez.","تعذر تحميل الصوت. حاول مجددا."],"sura completa":["full surah","sourate complète","السورة كاملة"],"aleya":["verse","verset","الآية"],"Aleya":["Verse","Verset","الآية"],"aleyas":["verses","versets","آيات"],"Aleyas":["Verses","Versets","الآيات"],"Mecana":["Meccan","Mecquoise","مكية"],"Medinense":["Medinan","Médinoise","مدنية"],"No se pudo cargar. Revisa tu conexión.":["Could not load. Check your connection.","Échec du chargement. Vérifiez votre connexion.","تعذر التحميل. تحقق من الاتصال."],"Reintentar":["Retry","Réessayer","إعادة المحاولة"],"Cargando suras…":["Loading surahs…","Chargement des sourates…","جار تحميل السور…"],"Cargando sura…":["Loading surah…","Chargement de la sourate…","جار تحميل السورة…"],"Cargando":["Loading","Chargement","جار تحميل"],"Nombre o número de sura":["Surah name or number","Nom ou numéro de sourate","اسم السورة أو رقمها"],"Ir a una sura…":["Go to a surah…","Aller à une sourate…","انتقل إلى سورة…"],"Sin resultados.":["No results.","Aucun résultat.","لا توجد نتائج."],"Toca una aleya para escucharla o guardarla":["Tap a verse to listen or save it","Touchez un verset pour l’écouter ou l’enregistrer","المس آية للاستماع إليها أو حفظها"],"Busca cualquier ciudad del mundo":["Search any city in the world","Cherchez une ville du monde","ابحث عن أي مدينة في العالم"],"Buscar ciudad":["Search city","Chercher une ville","ابحث عن مدينة"],"Liga Mundial Islámica":["Muslim World League","Ligue islamique mondiale","رابطة العالم الإسلامي"],"Marruecos":["Morocco","Maroc","المغرب"],"UOIF (Francia)":["UOIF (France)","UOIF (France)","اتحاد المنظمات الإسلامية بفرنسا"],"No se pudo obtener tu ubicación. Activa el permiso de ubicación.":["Could not get your location. Allow location access.","Position introuvable. Autorisez la localisation.","تعذر تحديد موقعك. فعّل إذن الموقع."],"Horarios calculados. Compáralos con los de tu mezquita. La fecha islámica puede variar un día según el avistamiento de la luna.":["Calculated times. Check them with your mosque. The Islamic date may differ by a day.","Horaires calculés. Vérifiez auprès de votre mosquée. La date islamique peut varier d’un jour.","مواقيت حسابية، قارنها بمواقيت مسجدك. قد يختلف التاريخ الهجري بيوم حسب رؤية الهلال."],"Buscando…":["Searching…","Recherche…","جار البحث…"],"No se encontró esa ciudad.":["City not found.","Ville introuvable.","لم يتم العثور على المدينة."],"No se pudo buscar. Vuelve a intentarlo.":["Search failed. Try again.","La recherche a échoué. Réessayez.","تعذر البحث. حاول مجددا."],"Duas y adhkar":["Duas and adhkar","Douas et adhkar","الأدعية والأذكار"],"Meta":["Goal","Objectif","الهدف"],"Restar":["Subtract","Retirer","إنقاص"],"Sumar":["Add","Ajouter","إضافة"],"Reiniciar":["Reset","Réinitialiser","تصفير"],"Aleyas favoritas":["Favorite verses","Versets favoris","الآيات المفضلة"],"Duas favoritas":["Favorite duas","Douas favorites","الأدعية المفضلة"],"Eliminar":["Remove","Supprimer","حذف"],"Pulsa ☆ en una aleya para guardarla aquí.":["Tap ☆ on a verse to save it here.","Touchez ☆ sur un verset pour l’enregistrer ici.","اضغط ☆ على آية لحفظها هنا."],"No hay duas aquí.":["No duas here.","Aucune doua ici.","لا توجد أدعية هنا."],"Sura, número, dua, categoría o palabra":["Surah, number, dua, category or word","Sourate, numéro, doua, catégorie ou mot","سورة أو رقم أو دعاء أو كلمة"],"Suras":["Surahs","Sourates","السور"],"Copiar":["Copy","Copier","نسخ"],"Copiada":["Copied","Copié","تم النسخ"],"Del Corán":["From the Quran","Du Coran","من القرآن"],"Mañana":["Morning","Matin","الصباح"],"Tarde":["Evening","Soir","المساء"],"Antes de dormir":["Before sleep","Avant de dormir","قبل النوم"],"Al despertar":["On waking","Au réveil","عند الاستيقاظ"],"Comida":["Food","Repas","الطعام"],"Perdón":["Forgiveness","Pardon","الاستغفار"],"Protección":["Protection","Protection","الحماية"],"Viajar":["Travel","Voyage","السفر"],"Oración":["Prayer","Prière","الصلاة"],"Estudiar":["Study","Études","الدراسة"],"Momentos difíciles":["Hard times","Moments difficiles","الشدائد"],"Adhkar diarios":["Daily adhkar","Adhkar quotidiens","أذكار يومية"],"Bien en esta vida y en la otra":["Good in this life and the next","Le bien ici-bas et dans l’au-delà","خير الدنيا والآخرة"],"Firmeza del corazón":["A steadfast heart","La fermeté du cœur","ثبات القلب"],"Por los padres":["For parents","Pour les parents","للوالدين"],"Por la familia":["For family","Pour la famille","للأهل"],"Súplica de Adán":["Adam’s supplication","L’invocation d’Adam","دعاء آدم"],"Perdón y misericordia":["Forgiveness and mercy","Pardon et miséricorde","المغفرة والرحمة"],"No nos impongas cargas":["Do not burden us","Ne nous charge pas","لا تحمّلنا ما لا طاقة لنا به"],"Al subir al transporte":["Boarding transport","En montant dans un véhicule","ركوب وسيلة النقل"],"El retorno al Señor":["Return to the Lord","Le retour au Seigneur","الرجوع إلى الله"],"Constancia en la oración":["Constancy in prayer","La constance dans la prière","المداومة على الصلاة"],"Aumento de conocimiento":["Increase in knowledge","Plus de savoir","زيادة العلم"],"Súplica de Yunus":["Yunus’s supplication","L’invocation de Younous","دعاء يونس"],"Al amanecer":["At dawn","À l’aube","عند الصباح"],"Al atardecer":["At dusk","Au crépuscule","عند المساء"],"Al acostarse":["Lying down","Au coucher","عند النوم"],"Al levantarse":["Getting up","Au lever","عند القيام"],"Antes de comer":["Before eating","Avant le repas","قبل الأكل"],"Después de comer":["After eating","Après le repas","بعد الأكل"],"Refugio en Sus palabras":["Refuge in His words","Refuge dans Ses paroles","التعوذ بكلمات الله"],"Antes del taslim":["Before the taslim","Avant le taslim","قبل التسليم"],"En la angustia":["In distress","Dans l’angoisse","دعاء الكرب"],"Tahlil (100 veces al día)":["Tahlil (100 times a day)","Tahlil (100 fois par jour)","التهليل (١٠٠ مرة)"],"Glorificación y alabanza":["Glorification and praise","Glorification et louange","التسبيح والتحميد"],"Dos palabras amadas":["Two beloved phrases","Deux paroles aimées","كلمتان حبيبتان"],"Pamplona":["Pamplona","Pampelune","بامبلونا"],"Madrid":["Madrid","Madrid","مدريد"],"Barcelona":["Barcelona","Barcelone","برشلونة"],"Valencia":["Valencia","Valence","بلنسية"],"Bilbao":["Bilbao","Bilbao","بلباو"],"Zaragoza":["Zaragoza","Saragosse","سرقسطة"],"Sevilla":["Seville","Séville","إشبيلية"],"Tánger":["Tangier","Tanger","طنجة"],"Casablanca":["Casablanca","Casablanca","الدار البيضاء"],"La Meca":["Mecca","La Mecque","مكة المكرمة"],"suras y":["surahs and","sourates et","سورة و"],"juz":["juz","juz","جزءا"]});
 const HT={en:["We have reached the morning and the dominion belongs to Allah; praise be to Allah.","We have reached the evening and the dominion belongs to Allah; praise be to Allah.","In Your name, O Allah, I die and I live.","Praise be to Allah, who gave us life after causing us to die; to Him is the return.","In the name of Allah.","Praise be to Allah, abundant, good and blessed praise; our Lord, we can never do without Him.","O Allah, You are my Lord; there is no god but You. You created me and I am Your servant, and I keep Your covenant as best I can. I seek refuge in You from the evil I have done. I acknowledge Your favor and my sin, so forgive me, for none forgives sins but You.","I seek refuge in the perfect words of Allah from the evil of what He created.","O Allah, I seek refuge in You from the punishment of the grave and of the Fire, from the trials of life and death, and from the trial of the False Messiah.","There is no god but Allah, the Mighty, the Forbearing; Lord of the mighty Throne, Lord of the heavens, the earth and the noble Throne.","There is no god but Allah alone, without partner. His is the dominion and the praise, and He has power over all things.","Glory and praise be to Allah.","Glory and praise be to Allah; glory be to Allah the Almighty."],fr:["Nous voici au matin et la royauté appartient à Allah ; louange à Allah.","Nous voici au soir et la royauté appartient à Allah ; louange à Allah.","En Ton nom, ô Allah, je meurs et je vis.","Louange à Allah qui nous a rendu la vie après nous avoir fait mourir ; vers Lui est le retour.","Au nom d’Allah.","Louange à Allah, une louange abondante, pure et bénie ; notre Seigneur, nous ne pouvons nous passer de Lui.","Ô Allah, Tu es mon Seigneur, nulle divinité sauf Toi. Tu m’as créé, je suis Ton serviteur et je respecte Ton pacte autant que je peux. Je cherche refuge auprès de Toi contre le mal que j’ai fait. Je reconnais Ton bienfait et mon péché, pardonne-moi, car nul autre que Toi ne pardonne.","Je cherche refuge dans les paroles parfaites d’Allah contre le mal de ce qu’Il a créé.","Ô Allah, je cherche refuge auprès de Toi contre le châtiment de la tombe et du Feu, les épreuves de la vie et de la mort et celle du Faux Messie.","Nulle divinité sauf Allah, l’Immense, le Longanime ; Seigneur du Trône immense, Seigneur des cieux, de la terre et du noble Trône.","Nulle divinité sauf Allah, seul, sans associé. À Lui la royauté et la louange, et Il est capable de toute chose.","Gloire et louange à Allah.","Gloire et louange à Allah ; gloire à Allah l’Immense."]};
 const i=['en','fr','ar'].indexOf(lang);
 $('#lang').onchange=e=>{save('lang',e.target.value);location.reload()};
@@ -389,7 +369,7 @@ const QX = {
 '✕ Cerrar':['✕ Close','✕ Fermer','✕ إغلاق'],
 '📖 Secciones':['📖 Sections','📖 Sections','📖 الأقسام'],
 '🕌 Próximo salat':['🕌 Next prayer','🕌 Prochaine prière','🕌 الصلاة القادمة'],
-'Usa la ciudad que elijas en la sección Salat.':['Uses the city chosen in the Salat section.','Utilise la ville choisie dans la section Salat.','حسب المدينة المختارة في قسم الصلاة.'],
+'Horarios según tu ubicación.':['Times for your location.','Horaires selon votre position.','المواقيت حسب موقعك.'],
 '🧭 Qibla':['🧭 Qibla','🧭 Qibla','🧭 القبلة'],
 'Cargando…':['Loading…','Chargement…','جارٍ التحميل…'],
 'Activar brújula':['Enable compass','Activer la boussole','تفعيل البوصلة'],
@@ -449,7 +429,7 @@ document.body.insertAdjacentHTML('beforeend', `
 <button class="op" id="qx-x">✕ Cerrar</button>
 <h3>📖 Secciones</h3><div id="qx-sec"></div>
 <h3>🕌 Próximo salat</h3><p id="qx-prox">Activa tu ubicación</p><div id="qx-lista"></div>
-<small>Usa la ciudad que elijas en la sección Salat.</small>
+<small>Horarios según tu ubicación.</small>
 <h3>🧭 Qibla</h3><p id="qx-q">Cargando…</p>
 <div id="qx-dial"><div id="qx-flecha">🕋<br>▲</div></div>
 <button class="op" id="qx-brujula">Activar brújula</button>
@@ -475,31 +455,25 @@ const w = document.createTreeWalker($('#qx-panel'), NodeFilter.SHOW_TEXT);
 while (w.nextNode()) { const n = w.currentNode, k = n.data.trim(); if (QX[k]) n.data = n.data.replace(k, qx(k)); }
 $('#qx-x').onclick = () => $('#qx-panel').classList.remove('on');
 
-let zona, ciudad, metodo;
+let zona, buscando = false;
 async function elegirLugar() {
-  const c = load('city', 'Pamplona'), m = load('metodo', 3);
-  if (c === ciudad && m === metodo && horas) return;
-  ciudad = c; metodo = m; horas = null;
-  if (c === 'geo') {
-    try {
-      const g = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { timeout: 15000 }));
-      pos = { lat: g.coords.latitude, lon: g.coords.longitude };
-    } catch { ciudad = null; $('#qx-prox').textContent = qx('Permite la ubicación.'); return; }
-    zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } else {
-    const l = CITIES[c] || CITIES.Pamplona;
-    pos = { lat: l[0], lon: l[1] }; zona = l[2];
-  }
-  pintarQibla(); cargarHoras();
+  if (buscando) return;
+  buscando = true;
+  try {
+    const [lat, lon, z] = await ubicacion();
+    pos = { lat, lon }; zona = z;
+    pintarQibla(); await cargarHoras();
+  } catch { $('#qx-prox').textContent = qx('Permite la ubicación.'); }
+  buscando = false;
 }
 const fecha = () => new Date().toLocaleDateString('en-GB', { timeZone: zona }).replace(/\//g, '-');
 
 async function cargarHoras() {
   const f = fecha();
   try {
-    const r = await fetch(`https://api.aladhan.com/v1/timings/${f}?latitude=${pos.lat}&longitude=${pos.lon}&method=${metodo}&timezonestring=${zona}`);
+    const r = await fetch(urlHoras(f, pos.lat, pos.lon, zona));
     horas = (await r.json()).data.timings; dia = f; revisar();
-  } catch { ciudad = null; $('#qx-prox').textContent = qx('No se pudieron cargar los horarios.'); }
+  } catch { horas = null; $('#qx-prox').textContent = qx('No se pudieron cargar los horarios.'); }
 }
 
 function qibla() {
@@ -547,7 +521,7 @@ function unaVez(id) {
 }
 function revisar() {
   const ahora = new Date();
-  if (load('city', 'Pamplona') !== ciudad || load('metodo', 3) !== metodo) { elegirLugar(); return; }
+  if (!horas && cfg.salat) elegirLugar();
   if (horas && dia !== fecha()) { cargarHoras(); return; }
   const local = ahora.getHours() * 60 + ahora.getMinutes();
   const aMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
@@ -579,7 +553,7 @@ $('#qx-perm').onclick = async () => {
   if (await Notification.requestPermission() === 'granted') avisar(qx('Listo'), qx('Notificaciones activadas'));
 };
 navigator.serviceWorker?.register('quran-sw.js').catch(() => {});
-elegirLugar();
+if (cfg.salat) elegirLugar();
 setInterval(revisar, 20000);
 })();
 </script>
