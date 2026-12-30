@@ -68,12 +68,6 @@ header nav{flex:1;min-width:0;margin:0}
 const ubicacion = () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(
   g => ok([g.coords.latitude, g.coords.longitude, Intl.DateTimeFormat().resolvedOptions().timeZone]),
   no, { timeout: 15000, maximumAge: 600000 }));
-/* Cerca de Pamplona: 15° como la mezquita Assalam. En el resto AlAdhan elige el método según el lugar. */
-const urlHoras = (dia, lat, lon, zona) => {
-  const cerca = Math.hypot(lat - 42.8125, (lon + 1.6458) * .73) < 1;
-  return `https://api.aladhan.com/v1/timings/${dia}?latitude=${lat}&longitude=${lon}&timezonestring=${zona}`
-    + (cerca ? '&method=2&tune=0,0,0,1,0,1,0,1,0' : '');
-};
 </script>
 <script>
 'use strict';
@@ -253,42 +247,6 @@ async sura(p,my){
   save('fav',fav);b.textContent=fav.a[k]?'★ '+tx('Guardada'):'☆ '+tx('Favorita')});
  if(go)$('#a'+go)?.scrollIntoView({block:'center'});
 },
-async salat(_,my){
- app.innerHTML='<h2>Salat</h2><div id="h"></div>';
- const box=$('#h');
- const run=async()=>{
-  box.innerHTML=`<p>${tx('Cargando horarios…')}</p>`;
-  let lugar;
-  try{lugar=await ubicacion()}
-  catch(e){if(my!==view)return;box.innerHTML='<div class="card"><p>No se pudo obtener tu ubicación. Activa el permiso de ubicación.</p><div class="row"><button class="pri">Reintentar</button></div></div>';box.querySelector('button').onclick=run;return}
-  if(my!==view)return;
-  const [lat,lon,zona]=lugar,ahora=new Date(),tz={timeZone:zona};
-  const dia=ahora.toLocaleDateString('en-GB',tz).replace(/\//g,'-');
-  try{
-   const r=await fetch(urlHoras(dia,lat,lon,zona));
-   if(!r.ok)throw Error(r.status);
-   const data=(await r.json()).data,t=data.timings,hj=data.date.hijri;
-   const MESES=['Muharram','Safar','Rabi al-Awwal','Rabi al-Thani','Yumada al-Ula','Yumada al-Thania','Rayab','Shaaban','Ramadán','Shawwal','Dhu al-Qada','Dhu al-Hiyya'];
-   if(my!==view)return;
-   const hora=ahora.toLocaleTimeString('en-GB',tz).slice(0,5);
-   const L=[['Fajr','Fajr'],['Sunrise','Amanecer'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']];
-   const prox=(L.find(x=>x[0]!=='Sunrise'&&t[x[0]].slice(0,5)>hora)||L[0])[0];
-   box.innerHTML=`<p>${ahora.toLocaleDateString(lang,{...tz,weekday:'long',day:'numeric',month:'long'})}</p><div class="card" style="text-align:center"><h3>${+hj.day} ${lang==='es'?MESES[hj.month.number-1]:lang==='ar'?hj.month.ar:hj.month.en} ${hj.year} H</h3><p id="cd" aria-live="off"></p></div>`+L.map(x=>`<div class="card" style="display:flex;justify-content:space-between;margin-top:10px${x[0]===prox?';border:2px solid var(--gold)':''}"><b>${tx(x[1])}</b><b>${t[x[0]].slice(0,5)}</b></div>`).join('')+'<p><small>Horarios calculados. Compáralos con los de tu mezquita. La fecha islámica puede variar un día según el avistamiento de la luna.</small></p>';
-   const nombre=L.find(x=>x[0]===prox)[1],min=v=>+v.slice(0,2)*60+ +v.slice(3,5);
-   const n=new Date().toLocaleTimeString('en-GB',tz).split(':');
-   let falta=min(t[prox])*60-(n[0]*3600+n[1]*60+ +n[2]);if(falta<=0)falta+=86400;
-   const fin=Date.now()+falta*1000,actual=$('#cd');let reloj;
-   const tick=()=>{
-    if(my!==view||!actual.isConnected)return clearInterval(reloj);
-    const q=Math.ceil((fin-Date.now())/1000),otroDia=new Date().toLocaleDateString('en-GB',tz).replace(/\//g,'-')!==dia;
-    if(q<=0||otroDia){clearInterval(reloj);return run()}
-    actual.textContent=`${tx('Faltan')} ${Math.floor(q/3600)} h ${Math.floor(q%3600/60)} min ${q%60} s ${tx('para')} ${tx(nombre)}`;
-   };
-   reloj=setInterval(tick,1000);tick();
-  }catch(e){if(my===view)fail(box,run)}
- };
- run();
-},
 duas(){
  app.innerHTML=`<h2>Duas y adhkar</h2><select id="c" aria-label="Categoría">${cats.map(c=>`<option>${c}</option>`).join('')}</select><div id="l"></div>`;
  const draw=()=>duaCards($('#l'),DUAS.filter(d=>d.c===$('#c').value));
@@ -329,7 +287,7 @@ async buscar(_,my){
  };
  $('#go').onclick=run;$('#f').onkeydown=e=>e.key==='Enter'&&run();
 }};
-const NAV=[['inicio','⌂ Inicio'],['salat','🕌 Salat'],['coran','📖 Corán'],['duas','🤲 Duas'],['tasbih','📿 Tasbih'],['favoritos','★ Favoritos'],['buscar','🔍 Buscar']];
+const NAV=[['inicio','⌂ Inicio'],['coran','📖 Corán'],['duas','🤲 Duas'],['tasbih','📿 Tasbih'],['favoritos','★ Favoritos'],['buscar','🔍 Buscar']];
 const menu=()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
  $('#nav').innerHTML=NAV.map(n=>{const i=n[1].indexOf(' ');return `<a href="#${n[0]}">${n[1].slice(0,i)} ${tx(n[1].slice(i+1))}</a>`}).join('')};
 $('#lang').value=lang;$('#lang').onchange=e=>{lang=e.target.value;save('lang',lang);menu();route()};menu();
@@ -422,9 +380,8 @@ const qx = (k, v = {}) => (QX[k]?.[['en','fr','ar'].indexOf(lang)] ?? k).replace
 const $ = s => document.querySelector(s);
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const cfg = get('qx_cfg', { salat: false, antes: 10, dua: false, hora: '09:00' });
-let pos = get('qx_pos', null), horas = null, dia = '', rumbo = null;
-const NOMBRES = { Fajr: 'Fayr', Dhuhr: 'Duhr', Asr: 'Asr', Maghrib: 'Magrib', Isha: 'Isha' };
+const cfg = get('qx_cfg', { dua: false, hora: '09:00' });
+let pos = get('qx_pos', null), rumbo = null;
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 header nav{display:none}header{justify-content:space-between}
@@ -445,13 +402,10 @@ document.body.insertAdjacentHTML('beforeend', `
 <aside id="qx-panel">
 <button class="op" id="qx-x">✕ Cerrar</button>
 <h3>📖 Secciones</h3><div id="qx-sec"></div>
-<h3>🕌 Próximo salat</h3><p id="qx-prox">Activa tu ubicación</p><div id="qx-lista"></div>
-<small>Horarios según tu ubicación.</small>
 <h3>🧭 Qibla</h3><p id="qx-q">Cargando…</p>
 <div id="qx-dial"><div id="qx-flecha">🕋<br>▲</div></div>
 <button class="op" id="qx-brujula">Activar brújula</button>
 <h3>🔔 Recordatorios</h3>
-<div class="qx-fila"><input type="checkbox" id="qx-salat"><span>Salat, avisar</span><select id="qx-antes"><option>5</option><option>10</option><option>15</option><option>30</option></select><span>min antes</span></div>
 <div class="qx-fila"><input type="checkbox" id="qx-dua"><span>Dua diaria a las</span><input type="time" id="qx-hora"></div>
 <button class="op" id="qx-perm">Permitir notificaciones</button>
 <small>Los avisos solo funcionan con la web abierta.</small>
@@ -472,27 +426,17 @@ const w = document.createTreeWalker($('#qx-panel'), NodeFilter.SHOW_TEXT);
 while (w.nextNode()) { const n = w.currentNode, k = n.data.trim(); if (QX[k]) n.data = n.data.replace(k, qx(k)); }
 $('#qx-x').onclick = () => $('#qx-panel').classList.remove('on');
 
-let zona, buscando = false;
+let buscando = false;
 async function elegirLugar() {
   if (buscando) return;
   buscando = true;
   try {
-    const [lat, lon, z] = await ubicacion();
-    pos = { lat, lon }; zona = z;
-    pintarQibla(); await cargarHoras();
-  } catch { $('#qx-prox').textContent = qx('Permite la ubicación.'); }
+    const [lat, lon] = await ubicacion();
+    pos = { lat, lon };
+    pintarQibla();
+  } catch { $('#qx-q').textContent = qx('Permite la ubicación.'); }
   buscando = false;
 }
-const fecha = () => new Date().toLocaleDateString('en-GB', { timeZone: zona }).replace(/\//g, '-');
-
-async function cargarHoras() {
-  const f = fecha();
-  try {
-    const r = await fetch(urlHoras(f, pos.lat, pos.lon, zona));
-    horas = (await r.json()).data.timings; dia = f; revisar();
-  } catch { horas = null; $('#qx-prox').textContent = qx('No se pudieron cargar los horarios.'); }
-}
-
 function qibla() {
   if (!pos) return null;
   const r = Math.PI / 180, a = pos.lat * r, k = 21.4225 * r, dl = (39.8262 - pos.lon) * r;
@@ -538,8 +482,6 @@ function unaVez(id) {
 }
 function revisar() {
   const ahora = new Date();
-  if (!horas && cfg.salat) elegirLugar();
-  if (horas && dia !== fecha()) { cargarHoras(); return; }
   const local = ahora.getHours() * 60 + ahora.getMinutes();
   const aMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   if (cfg.dua) {
@@ -547,20 +489,9 @@ function revisar() {
     if (paso >= 0 && paso < 5 && unaVez('dua'))
       avisar(qx('🤲 Recuerda tu dua'), lang === 'ar' ? 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ' : 'Rabbana atina fid-dunya hasanah wa fil-akhirati hasanah wa qina adhaban-nar (2:201)');
   }
-  if (!horas) return;
-  const hz = ahora.toLocaleTimeString('en-GB', { timeZone: zona }).slice(0, 5), min = aMin(hz);
-  const lista = Object.keys(NOMBRES).map(k => ({ k, n: qx(NOMBRES[k]), m: aMin(horas[k]), h: horas[k].slice(0, 5) }));
-  $('#qx-lista').textContent = lista.map(s => `${s.n} ${s.h}`).join(' · ');
-  const s = lista.find(x => x.m > min) || lista[0];
-  const falta = (s.m - min + 1440) % 1440;
-  $('#qx-prox').textContent = qx('{n} a las {h}: quedan {x} h {y} min', { n: s.n, h: s.h, x: Math.floor(falta / 60), y: falta % 60 });
-  if (!cfg.salat) return;
-  if (falta <= cfg.antes && unaVez('pre' + s.k)) avisar('🕌 ' + s.n, qx('Quedan {x} minutos', { x: falta }));
-  const ya = lista.find(x => min - x.m >= 0 && min - x.m < 5);
-  if (ya && unaVez('ya' + ya.k)) avisar('🕌 ' + ya.n, qx('Es la hora del salat'));
 }
 
-for (const [id, clave, prop] of [['salat', 'salat', 'checked'], ['antes', 'antes', 'value'], ['dua', 'dua', 'checked'], ['hora', 'hora', 'value']]) {
+for (const [id, clave, prop] of [['dua', 'dua', 'checked'], ['hora', 'hora', 'value']]) {
   const el = $('#qx-' + id);
   el[prop] = cfg[clave];
   el.onchange = () => { cfg[clave] = el[prop]; set('qx_cfg', cfg); revisar(); };
@@ -570,7 +501,6 @@ $('#qx-perm').onclick = async () => {
   if (await Notification.requestPermission() === 'granted') avisar(qx('Listo'), qx('Notificaciones activadas'));
 };
 navigator.serviceWorker?.register('quran-sw.js').catch(() => {});
-if (cfg.salat) elegirLugar();
 setInterval(revisar, 20000);
 })();
 </script>
@@ -623,3 +553,4 @@ b.onclick = async () => {
 </script>
 </body>
 </html>
+
