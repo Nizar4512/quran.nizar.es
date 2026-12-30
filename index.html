@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#031b15">
 <title>QURAN — El Sagrado Corán</title>
-<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Scheherazade+New&family=Noto+Naskh+Arabic&family=Lateef&family=Amiri:wght@400;700&family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#04241c;--card:#0a3529;--line:#d4af3755;--gold:#dcb94a;--w:#f8f6ee;--mut:#a9c4b8}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -46,6 +46,10 @@ small{color:var(--mut)}
 header{display:flex;align-items:center;gap:6px}
 header nav{flex:1;min-width:0;margin:0}
 #lang{flex:none}
+.ar.qt{font-family:var(--qf,'Amiri Quran'),serif;font-size:var(--qs,22px);line-height:2.3}
+.basmala.ar{text-align:center;color:var(--gold);width:100%;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.letra{justify-content:center;align-items:center;direction:ltr}
+.letra select{width:auto;margin:0}
 #player button{padding:8px 11px}
 #player select{min-width:0;padding:8px}
 </style>
@@ -90,6 +94,14 @@ function fail(el,retry){el.innerHTML='<div class="card">No se pudo cargar. Revis
 const getSurahs=async()=>surahs.length?surahs:(surahs=await get('/surah'));
 const getSurah=n=>get('/surah/'+n+'/editions/quran-uthmani,'+ED[lang]);
 const tipo=t=>t==='Meccan'?'Mecana':'Medinense';
+
+/* Basmala aparte, fuente y tamaño de letra */
+const MARCAS='[\\u0610-\\u061A\\u0640\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u08D3-\\u08FF]*';
+const BASMALA=new RegExp('^\\s*'+['بسم','الله','الرحمن','الرحيم'].map(w=>[...w].map(c=>(c==='ا'?'[اٱ]':c==='ي'?'[يی]':c)+MARCAS).join('')).join('\\s+')+'\\s+(?=\\S)');
+const FUENTES=[['Amiri Quran','Amiri Quran'],['Scheherazade New','Scheherazade'],['Noto Naskh Arabic','Noto Naskh'],['Lateef','Lateef']];
+let fuente=load('fuente','Amiri Quran'),tam=load('tam',22);
+function letra(){const e=document.documentElement.style;e.setProperty('--qf',`'${fuente}'`);e.setProperty('--qs',tam+'px');save('fuente',fuente);save('tam',tam)}
+letra();
 
 /* Idiomas: [inglés, francés, árabe] */
 let lang=load('lang','es');
@@ -215,9 +227,12 @@ async sura(p,my){
  let d;try{d=await getSurah(n)}catch(e){return my===view&&fail(app,route)}
  if(my!==view)return;
  const [ar,es]=d;
- app.innerHTML=`<div class="card" style="text-align:center"><h2>${n}. ${esc(ar.englishName)}</h2><p class="ar" style="text-align:center">${ar.name}</p><small>${ar.ayahs.length} aleyas, ${tipo(ar.revelationType)}. ${{es:'Traducción: Julio Cortés',en:'Saheeh International',fr:'Hamidullah',ar:'التفسير الميسر'}[lang]}</small><div class="row" style="justify-content:center"><button data-m="seguida" class="${mode==='seguida'?'pri':''}">${tx('Lectura seguida')}</button><button data-m="trad" class="${mode==='trad'?'pri':''}">${tx('Con traducción')}</button></div><div class="row" style="justify-content:center">${n>1?`<a class="btn" href="#sura/${n-1}">${tx('Anterior')}</a>`:''}<button class="pri" id="all">▶ ${tx('Escuchar sura')}</button>${n<114?`<a class="btn" href="#sura/${n+1}">${tx('Siguiente')}</a>`:''}</div></div>`+(mode==='trad'
-  ?ar.ayahs.map((a,i)=>`<div class="card" id="a${a.numberInSurah}" style="margin-top:10px"><p class="ar" lang="ar">${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾</p><p>${a.numberInSurah}. ${esc(es.ayahs[i].text)}</p><div class="row"><button data-p="${a.numberInSurah}">▶ ${tx('Escuchar')}</button><button data-f="${a.numberInSurah}">${fav.a[n+':'+a.numberInSurah]?'★ '+tx('Guardada'):'☆ '+tx('Favorita')}</button></div></div>`).join('')
-  :`<div class="card ar" lang="ar" style="margin-top:10px;text-align:justify;text-align-last:center;font-size:1.3rem;line-height:2.2;padding:10px 6px;margin-left:-10px;margin-right:-10px">${ar.ayahs.map(a=>`<span id="a${a.numberInSurah}" data-a="${a.numberInSurah}" role="button" tabindex="0">${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾</span>`).join(' ')}</div><p style="text-align:center"><small>Toca una aleya para escucharla o guardarla</small></p><div id="act" class="card" hidden style="position:fixed;left:8px;right:8px;max-width:880px;margin:auto;padding:8px 12px;box-shadow:0 0 0 1px var(--gold)"><small></small><div class="row" hidden><button data-p="1">▶ ${tx('Escuchar')}</button><button data-f="1"></button></div></div>`);
+ /* Al-Fatiha (1): la basmala es su aleya 1. At-Tawbah (9): no lleva. */
+ if(n!==1&&n!==9)ar.ayahs[0].text=ar.ayahs[0].text.replace(BASMALA,'');
+ const bas=n!==1&&n!==9?'<p class="ar qt basmala" lang="ar">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>':'';
+ app.innerHTML=`<div class="card" style="text-align:center"><h2>${n}. ${esc(ar.englishName)}</h2><p class="ar" style="text-align:center">${ar.name}</p><small>${ar.ayahs.length} aleyas, ${tipo(ar.revelationType)}. ${{es:'Traducción: Julio Cortés',en:'Saheeh International',fr:'Hamidullah',ar:'التفسير الميسر'}[lang]}</small><div class="row" style="justify-content:center"><button data-m="seguida" class="${mode==='seguida'?'pri':''}">${tx('Lectura seguida')}</button><button data-m="trad" class="${mode==='trad'?'pri':''}">${tx('Con traducción')}</button></div><div class="row letra"><button data-t="-2">A−</button><select id="fuente" aria-label="Fuente">${FUENTES.map(f=>`<option value="${f[0]}">${f[1]}</option>`).join('')}</select><button data-t="2">A+</button></div><div class="row" style="justify-content:center">${n>1?`<a class="btn" href="#sura/${n-1}">${tx('Anterior')}</a>`:''}<button class="pri" id="all">▶ ${tx('Escuchar sura')}</button>${n<114?`<a class="btn" href="#sura/${n+1}">${tx('Siguiente')}</a>`:''}</div></div>`+(mode==='trad'
+  ?(bas?`<div class="card" style="margin-top:10px">${bas}</div>`:'')+ar.ayahs.map((a,i)=>`<div class="card" id="a${a.numberInSurah}" style="margin-top:10px"><p class="ar qt" lang="ar">${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾</p><p>${a.numberInSurah}. ${esc(es.ayahs[i].text)}</p><div class="row"><button data-p="${a.numberInSurah}">▶ ${tx('Escuchar')}</button><button data-f="${a.numberInSurah}">${fav.a[n+':'+a.numberInSurah]?'★ '+tx('Guardada'):'☆ '+tx('Favorita')}</button></div></div>`).join('')
+  :`<div class="card ar qt" lang="ar" style="margin-top:10px;text-align:justify;text-align-last:center;padding:10px 6px;margin-left:-10px;margin-right:-10px">${bas}${ar.ayahs.map(a=>`<span${n===1&&a.numberInSurah===1?' style="display:block;text-align:center;text-align-last:center"':''} id="a${a.numberInSurah}" data-a="${a.numberInSurah}" role="button" tabindex="0">${a.text} ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾</span>`).join(' ')}</div><p style="text-align:center"><small>Toca una aleya para escucharla o guardarla</small></p><div id="act" class="card" hidden style="position:fixed;left:8px;right:8px;max-width:880px;margin:auto;padding:8px 12px;box-shadow:0 0 0 1px var(--gold)"><small></small><div class="row" hidden><button data-p="1">▶ ${tx('Escuchar')}</button><button data-f="1"></button></div></div>`);
  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;save('mode',mode);route()});
  app.querySelectorAll('[data-a]').forEach(x=>x.onclick=x.onkeydown=e=>{
   if(e.type==='keydown'&&e.key!=='Enter')return;
@@ -230,6 +245,8 @@ async sura(p,my){
   box.querySelector('[data-p]').dataset.p=i;f.dataset.f=i;f.textContent=fav.a[n+':'+i]?'★ '+tx('Guardada'):'☆ '+tx('Favorita');
  });
  $('#all').onclick=()=>play(n,true);
+ $('#fuente').value=fuente;$('#fuente').onchange=e=>{fuente=e.target.value;letra()};
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tam=Math.min(48,Math.max(18,tam+Number(b.dataset.t)));letra()});
  app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>play(n,false,+b.dataset.p));
  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const i=+b.dataset.f,k=n+':'+i;
   if(fav.a[k])delete fav.a[k];else fav.a[k]={name:ar.englishName,ar:ar.ayahs[i-1].text,es:es.ayahs[i-1].text};
@@ -606,4 +623,3 @@ b.onclick = async () => {
 </script>
 </body>
 </html>
-
